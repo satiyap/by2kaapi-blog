@@ -1,0 +1,289 @@
+{{- /*
+  av2compare — a live in-browser reveal/swipe slider comparing AV2 bitstreams,
+  decoded on the fly by two WASM decoders (the in-repo hobby-av2 decoder and the
+  AOMedia AVM reference). Drag the divider to wipe between two images overlaid on
+  the same spot; a toggle picks the pair (hobby vs AVM, or either against the
+  pristine source); a quality slider walks the iso-PSNR ladder.
+
+  Blog-specific (not a theme component). Assets live under /av2compare/ in the
+  site's static dir: the wasm bundles, the decode helper, the manifest, and the
+  per-point .obu streams + original.png.
+
+  Params:
+    base — asset root (default "/av2compare")
+    caption — optional caption under the widget (markdownified)
+*/ -}}
+{{- $base := .Get "base" | default "/av2compare" -}}
+{{- $id := printf "av2c-%d" .Ordinal -}}
+<figure class="av2c" id="{{ $id }}" data-base="{{ $base }}">
+  <div class="av2c-controls">
+    <div class="av2c-ctl">
+      <label>compare</label>
+      <div class="av2c-seg" data-role="mode">
+        <button data-mode="hobby-avm" class="active">hobby vs AVM</button>
+        <button data-mode="hobby-orig">hobby vs original</button>
+        <button data-mode="avm-orig">AVM vs original</button>
+      </div>
+    </div>
+    <div class="av2c-ctl">
+      <label>quality</label>
+      <input type="range" data-role="q" min="0" max="0" value="0" step="1">
+      <span class="av2c-pt" data-role="ptlabel"></span>
+    </div>
+  </div>
+
+  <p class="av2c-ratio" data-role="ratio">loading decoders…</p>
+  <p class="av2c-hint" data-role="hint"></p>
+
+  <div class="av2c-stage">
+    <div class="av2c-reveal" data-role="reveal">
+      <span class="av2c-chip left"  data-role="chip-left"></span>
+      <span class="av2c-chip right" data-role="chip-right"></span>
+      <canvas data-role="cv-bottom"></canvas>
+      <img data-role="img-bottom" hidden alt="">
+      <div class="av2c-top" data-role="layer-top">
+        <canvas data-role="cv-top"></canvas>
+        <img data-role="img-top" hidden alt="">
+      </div>
+      <div class="av2c-divider" data-role="divider"><span class="av2c-knob">⇔</span></div>
+    </div>
+  </div>
+
+  <div class="av2c-metas">
+    <div><span class="av2c-nm" data-role="nm-left"></span> <span data-role="meta-left"></span></div>
+    <div><span data-role="meta-right"></span> <span class="av2c-nm" data-role="nm-right"></span></div>
+  </div>
+
+  {{- with .Get "caption" }}<figcaption class="kfig-cap">{{ . | markdownify }}</figcaption>{{ end }}
+</figure>
+
+<style>
+.av2c {
+  margin: 8px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #FCF8F1;
+  font-family: var(--font-caption);
+  font-size: 12px;
+}
+.av2c-controls {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+}
+.av2c-ctl { display: flex; align-items: center; gap: 8px; }
+.av2c-ctl > label { color: var(--fg-secondary); letter-spacing: 0.4px; }
+.av2c input[type=range] { width: 220px; max-width: 46vw; accent-color: var(--accent-primary); }
+.av2c-pt { color: var(--fg-primary); min-width: 108px; font-variant-numeric: tabular-nums; }
+
+.av2c-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 8px; overflow: hidden; }
+.av2c-seg button {
+  background: transparent; color: var(--fg-secondary); border: 0; padding: 6px 12px;
+  font: inherit; cursor: pointer; border-right: 1px solid var(--border-subtle);
+}
+.av2c-seg button:last-child { border-right: 0; }
+.av2c-seg button.active { background: var(--accent-primary); color: #fff; }
+
+.av2c-ratio { margin: 0; padding: 10px 16px 0; color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
+.av2c-ratio b { color: var(--fg-primary); }
+.av2c-hint { margin: 0; padding: 4px 16px 10px; color: var(--fg-secondary); font-size: 11px; }
+.av2c-hint b { font-weight: 600; }
+.av2c-hint .av2c-c-hobby, .av2c-hint .av2c-c-avm, .av2c-hint .av2c-c-orig { font-weight: 600; }
+
+.av2c-stage { display: flex; justify-content: center; padding: 8px 16px; }
+.av2c-reveal { position: relative; line-height: 0; user-select: none; touch-action: none; max-width: 100%; }
+.av2c-reveal canvas, .av2c-reveal img { position: absolute; top: 0; left: 0; }
+.av2c-top { position: absolute; top: 0; left: 0; bottom: 0; overflow: hidden; }
+
+.av2c-chip {
+  position: absolute; top: 12px; z-index: 5; display: inline-flex; align-items: center;
+  gap: 6px; padding: 4px 11px; border-radius: 13px; font-size: 12px; font-weight: 600;
+  background: rgba(251,244,235,0.85); box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+}
+.av2c-chip.left  { left: 12px; }
+.av2c-chip.right { right: 12px; }
+.av2c-c-hobby { color: var(--viz-a); }
+.av2c-c-avm   { color: var(--viz-b); }
+.av2c-c-orig  { color: var(--fg-secondary); }
+
+.av2c-divider {
+  position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent-secondary);
+  box-shadow: 0 0 0 1px rgba(251,244,235,0.6); z-index: 4; cursor: ew-resize;
+}
+.av2c-knob {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 32px; height: 32px; border-radius: 50%; background: var(--accent-secondary); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.3);
+}
+
+.av2c-metas {
+  display: flex; justify-content: space-between; gap: 24px;
+  padding: 6px 16px 14px; color: var(--fg-secondary); font-variant-numeric: tabular-nums;
+}
+.av2c-metas b { color: var(--fg-primary); font-weight: 600; }
+.av2c-nm { font-weight: 600; }
+.av2c .kfig-cap { padding: 0 16px 14px; }
+.av2c-err { color: #c0392b; }
+</style>
+
+<script type="module">
+(async () => {
+  const root = document.getElementById("{{ $id }}");
+  const base = root.dataset.base.replace(/\/$/, "");
+  const el = r => root.querySelector(`[data-role="${r}"]`);
+  const ratioEl = el("ratio");
+
+  let mkAV2, mkAVMRef;
+  try {
+    ({ createAV2Decoder: mkAV2, createAVMRefDecoder: mkAVMRef } = await import(`${base}/av2dec-view.js`));
+  } catch (e) {
+    ratioEl.innerHTML = `<span class="av2c-err">could not load decoders: ${e.message}</span>`;
+    return;
+  }
+
+  let hobbyDec, avmDec, manifest;
+  try {
+    [hobbyDec, avmDec] = await Promise.all([mkAV2(), mkAVMRef()]);
+    manifest = await (await fetch(`${base}/compare-manifest.json`)).json();
+  } catch (e) {
+    ratioEl.innerHTML = `<span class="av2c-err">decoder init failed: ${e.message}</span>`;
+    return;
+  }
+
+  const slider   = el("q");
+  const reveal   = el("reveal");
+  const layerTop = el("layer-top");
+  const divider  = el("divider");
+  const cvTop = el("cv-top"),  cvBot = el("cv-bottom");
+  const imgTop = el("img-top"), imgBot = el("img-bottom");
+
+  slider.max = manifest.points.length - 1;
+  slider.value = Math.floor((manifest.points.length - 1) / 2);
+
+  let mode = "hobby-avm";
+  const MODES = {
+    "hobby-avm":  { left: "hobby", right: "avm"  },
+    "hobby-orig": { left: "hobby", right: "orig" },
+    "avm-orig":   { left: "avm",   right: "orig" },
+  };
+  const NAME = { hobby: "hobby-av2", avm: "AVM reference", orig: "original source" };
+  const CLS  = { hobby: "av2c-c-hobby", avm: "av2c-c-avm", orig: "av2c-c-orig" };
+  const url  = p => `${base}/${p}`;
+
+  let split = 0.5, dispW = 0, dispH = 0, imgW = 0, imgH = 0;
+  function applySplit() {
+    const px = split * dispW;
+    layerTop.style.width = px + "px";
+    divider.style.left = px + "px";
+  }
+  function sizeStage() {
+    if (!imgW) return;
+    const stage = reveal.parentElement;
+    const avail = stage.clientWidth - 32;
+    dispW = Math.min(imgW, avail);
+    dispH = Math.round(dispW * imgH / imgW);
+    reveal.style.width = dispW + "px";
+    reveal.style.height = dispH + "px";
+    for (const n of [cvTop, cvBot, imgTop, imgBot]) { n.style.width = dispW + "px"; n.style.height = dispH + "px"; }
+    applySplit();
+  }
+  function setSplitFromClientX(cx) {
+    const r = reveal.getBoundingClientRect();
+    split = Math.min(1, Math.max(0, (cx - r.left) / r.width));
+    applySplit();
+  }
+  let dragging = false;
+  const cx = e => e.touches ? e.touches[0].clientX : e.clientX;
+  const onDown = e => { dragging = true; setSplitFromClientX(cx(e)); e.preventDefault(); };
+  const onMove = e => { if (dragging) setSplitFromClientX(cx(e)); };
+  const onUp   = () => { dragging = false; };
+  reveal.addEventListener("mousedown", onDown);
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+  reveal.addEventListener("touchstart", onDown, { passive: false });
+  window.addEventListener("touchmove", onMove, { passive: false });
+  window.addEventListener("touchend", onUp);
+  window.addEventListener("resize", sizeStage);
+
+  const bcache = new Map();
+  async function bytes(u) {
+    if (!bcache.has(u)) bcache.set(u, new Uint8Array(await (await fetch(u)).arrayBuffer()));
+    return bcache.get(u);
+  }
+  const fmt = n => n.toLocaleString();
+
+  async function paintSide(key, point, canvasEl, imgEl) {
+    if (key === "orig") {
+      canvasEl.hidden = true; imgEl.hidden = false;
+      if (imgEl.getAttribute("src") !== url(manifest.original)) {
+        imgEl.src = url(manifest.original);
+        await imgEl.decode().catch(() => {});
+      }
+      imgW = manifest.width; imgH = manifest.height;
+      return { html: `source · lossless`, bytes: null };
+    }
+    imgEl.hidden = true; canvasEl.hidden = false;
+    const s = point[key];
+    const dec = key === "hobby" ? hobbyDec : avmDec;
+    const { width, height } = await dec.decodeToCanvas(await bytes(url(s.obu)), canvasEl);
+    imgW = width; imgH = height;
+    const q = key === "hobby" ? `q${s.qindex}` : `qp${s.qp}`;
+    return { html: `${q} · <b>${fmt(s.bytes)} B</b> · ${s.psnr.toFixed(2)} dB`, bytes: s.bytes };
+  }
+
+  async function render() {
+    const i = +slider.value;
+    const p = manifest.points[i];
+    const { left, right } = MODES[mode];
+
+    el("ptlabel").textContent = `${i + 1}/${manifest.points.length} · ~${p.target_psnr.toFixed(1)} dB`;
+
+    el("chip-left").className  = "av2c-chip left "  + CLS[left];
+    el("chip-right").className = "av2c-chip right " + CLS[right];
+    el("chip-left").innerHTML  = `◀ ${NAME[left]}`;
+    el("chip-right").innerHTML = `${NAME[right]} ▶`;
+    el("nm-left").className  = "av2c-nm " + CLS[left];
+    el("nm-right").className = "av2c-nm " + CLS[right];
+    el("nm-left").textContent  = NAME[left];
+    el("nm-right").textContent = NAME[right];
+
+    el("hint").innerHTML =
+      `⬅ slide <b>left</b> to see more <span class="${CLS[right]}">${NAME[right]}</span> (right side) &nbsp;·&nbsp; ` +
+      `slide <b>right</b> to see more <span class="${CLS[left]}">${NAME[left]}</span> (left side) ➡`;
+
+    let L, R;
+    try { L = await paintSide(left,  p, cvTop, imgTop); }
+    catch (e) { el("meta-left").innerHTML  = `<span class="av2c-err">✗ ${e.message}</span>`; }
+    try { R = await paintSide(right, p, cvBot, imgBot); }
+    catch (e) { el("meta-right").innerHTML = `<span class="av2c-err">✗ ${e.message}</span>`; }
+    if (L) el("meta-left").innerHTML  = L.html;
+    if (R) el("meta-right").innerHTML = R.html;
+
+    if (L && R && L.bytes != null && R.bytes != null) {
+      const ratio = L.bytes / R.bytes, pct = (1 - ratio) * 100;
+      ratioEl.innerHTML =
+        `At matched quality (~${p.target_psnr.toFixed(2)} dB): ` +
+        `<span class="av2c-nm ${CLS[left]}">${NAME[left]}</span> <b>${fmt(L.bytes)} B</b> vs ` +
+        `<span class="av2c-nm ${CLS[right]}">${NAME[right]}</span> <b>${fmt(R.bytes)} B</b> — ` +
+        `${NAME[left]} is <b>${pct >= 0 ? pct.toFixed(1) + "% smaller" : (-pct).toFixed(1) + "% larger"}</b> (ratio ${ratio.toFixed(3)}).`;
+    } else if (L && R) {
+      const enc = L.bytes != null ? { n: NAME[left], b: L.bytes } : { n: NAME[right], b: R.bytes };
+      ratioEl.innerHTML = enc.b != null
+        ? `Comparing ${enc.n} (<b>${fmt(enc.b)} B</b>, ~${p.target_psnr.toFixed(2)} dB) against the pristine source — drag to inspect compression loss.`
+        : "";
+    }
+
+    sizeStage();
+  }
+
+  el("mode").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    for (const btn of b.parentElement.children) btn.classList.toggle("active", btn === b);
+    mode = b.dataset.mode;
+    render();
+  });
+  slider.addEventListener("input", render);
+  render();
+})();
+</script>

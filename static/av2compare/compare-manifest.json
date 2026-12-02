@@ -1,0 +1,24 @@
+{
+  "image": "baruch",
+  "width": 968,
+  "height": 1188,
+  "original": "data/baruch/original.png",
+  "note": "CTC Class F still (f2_still_MidRes/part2/Baruch), chroma 4:2:0->4:4:4. Iso-PSNR ladder: AVM qp sets the target avg-PSNR, hobby-av2 qindex bisected to match. Byte counts are the comparison. original.png is the source rendered with the same BT.601 full-range transform the decoders use, so a reveal shows compression loss only.",
+  "points": [
+    { "label": "q85", "target_psnr": 46.855,
+      "hobby": { "obu": "data/baruch/hobby_q81.obu",  "qindex": 81,  "bytes": 488865, "psnr": 46.760 },
+      "avm":   { "obu": "data/baruch/avm_q85.obu",    "qp": 85,      "bytes": 494287, "psnr": 46.855 } },
+    { "label": "q110", "target_psnr": 41.520,
+      "hobby": { "obu": "data/baruch/hobby_q105.obu", "qindex": 105, "bytes": 351983, "psnr": 41.520 },
+      "avm":   { "obu": "data/baruch/avm_q110.obu",   "qp": 110,     "bytes": 348863, "psnr": 41.520 } },
+    { "label": "q135", "target_psnr": 35.982,
+      "hobby": { "obu": "data/baruch/hobby_q129.obu", "qindex": 129, "bytes": 224522, "psnr": 35.821 },
+      "avm":   { "obu": "data/baruch/avm_q135.obu",   "qp": 135,     "bytes": 220477, "psnr": 35.982 } },
+    { "label": "q160", "target_psnr": 30.338,
+      "hobby": { "obu": "data/baruch/hobby_q152.obu", "qindex": 152, "bytes": 116429, "psnr": 30.421 },
+      "avm":   { "obu": "data/baruch/avm_q160.obu",   "qp": 160,     "bytes": 110012, "psnr": 30.338 } },
+    { "label": "q185", "target_psnr": 25.563,
+      "hobby": { "obu": "data/baruch/hobby_q178.obu", "qindex": 178, "bytes": 34195,  "psnr": 25.462 },
+      "avm":   { "obu": "data/baruch/avm_q185.obu",   "qp": 185,     "bytes": 33300,  "psnr": 25.563 } }
+  ]
+}

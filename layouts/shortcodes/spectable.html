@@ -1,0 +1,50 @@
+{{- /*
+  spectable — a two-encoder key/value comparison card (AV2-hobby vs
+  AV2-reference), styled to match the theme's cmptable/barcompare cards.
+  For spec-sheet style rows whose values are text, not bars.
+
+  Params:
+    title — card heading (rendered as .kbars-title)
+    labelA / labelB — column headers (default AV2-hobby / AV2-reference)
+    num — if set, value columns are right-aligned tabular numbers
+    note — optional caption under the card (markdownified)
+  Inner: "label | valueA | valueB" per line.
+*/ -}}
+{{- $rows := slice -}}
+{{- range $line := split (trim .Inner "\n\r ") "\n" -}}
+  {{- $line = trim $line " \r\t" -}}
+  {{- if $line -}}
+    {{- $p := split $line "|" -}}
+    {{- if ge (len $p) 3 -}}
+      {{- $rows = $rows | append (dict
+          "k" (trim (index $p 0) " ")
+          "a" (trim (index $p 1) " ")
+          "b" (trim (index $p 2) " ")) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $labelA := .Get "labelA" | default "AV2-hobby" -}}
+{{- $labelB := .Get "labelB" | default "AV2-reference" -}}
+{{- $numcls := cond (.Get "num") " num" "" -}}
+<figure class="ctbl">
+  {{- with .Get "title" }}<figcaption class="kbars-title">{{ . }}</figcaption>{{ end }}
+  <div class="ctbl-scroll">
+    <div class="ctbl-grid stbl-grid" style="grid-template-columns:minmax(130px,1.4fr) minmax(120px,1fr) minmax(120px,1fr);">
+      <div class="ctbl-h"></div>
+      <div class="ctbl-h{{ $numcls }}"><i class="kdot kdot-a"></i>{{ $labelA }}</div>
+      <div class="ctbl-h{{ $numcls }}"><i class="kdot kdot-b"></i>{{ $labelB }}</div>
+      {{- range $rows }}
+      <div class="ctbl-k" title="{{ .k }}">{{ .k }}</div>
+      <div class="stbl-v{{ $numcls }}">{{ .a }}</div>
+      <div class="stbl-v{{ $numcls }}">{{ .b }}</div>
+      {{- end }}
+    </div>
+  </div>
+  {{- with .Get "note" }}<p class="kfig-cap">{{ . | markdownify }}</p>{{ end }}
+</figure>
+<style>
+.ctbl .stbl-v { color: var(--fg-primary); }
+.ctbl .stbl-v.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stbl-grid { min-width: 360px; }
+</style>
+{{- partial "figures-js.html" .Page -}}

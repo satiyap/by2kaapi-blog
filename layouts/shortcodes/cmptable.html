@@ -1,0 +1,62 @@
+{{- /*
+  cmptable — a per-image comparison table (AV2-hobby vs AV2-reference).
+  Columns: image, the operating-point Y-PSNR, midpoint bytes for each
+  encoder, the single-point size gap (with an inline bar), and BD-rate
+  (the average bitrate difference over the whole RD sweep). Scrolls
+  horizontally on narrow screens.
+
+  Params: title, note (a caption spelling out the operating point).
+  Inner: "image | psnr | hobbyBytes | refBytes | pctLarger | bdRate"
+  per line (bytes are display strings; pct/bd are numbers without %).
+
+  Local override of the kaapi theme shortcode: a row whose pctLarger is
+  "pending" renders as a placeholder (no bar, no BD-rate) until measured.
+*/ -}}
+{{- $rows := slice -}}
+{{- range $line := split (trim .Inner "\n\r ") "\n" -}}
+  {{- $line = trim $line " \r\t" -}}
+  {{- if $line -}}
+    {{- $p := split $line "|" -}}
+    {{- if ge (len $p) 6 -}}
+      {{- $rows = $rows | append (dict
+          "img"    (trim (index $p 0) " ")
+          "psnr"   (trim (index $p 1) " ")
+          "hob"    (trim (index $p 2) " ")
+          "ref"    (trim (index $p 3) " ")
+          "pending" (eq (trim (index $p 4) " ") "pending")
+          "pctraw" (trim (index $p 4) " ")
+          "bd"     (trim (index $p 5) " ")) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $ceil := 20.0 -}}
+<figure class="ctbl">
+  {{- with .Get "title" }}<figcaption class="kbars-title">{{ . }}</figcaption>{{ end }}
+  <div class="ctbl-scroll">
+    <div class="ctbl-grid">
+      <div class="ctbl-h">image</div>
+      <div class="ctbl-h num">Y-PSNR</div>
+      <div class="ctbl-h num"><i class="kdot kdot-a"></i>AV2-hobby</div>
+      <div class="ctbl-h num"><i class="kdot kdot-b"></i>AV2-reference</div>
+      <div class="ctbl-h">&Delta; size</div>
+      <div class="ctbl-h num">BD-rate</div>
+      {{- range $rows }}
+      <div class="ctbl-k" title="{{ .img }}">{{ .img }}</div>
+      <div class="num">{{ .psnr }}</div>
+      {{- if .pending }}
+      <div class="num ctbl-pending">pending</div>
+      <div class="num">{{ .ref }}</div>
+      <div class="ctbl-pending">re-measuring</div>
+      <div class="num ctbl-pending">pending</div>
+      {{- else }}
+      <div class="num">{{ .hob }}</div>
+      <div class="num">{{ .ref }}</div>
+      <div class="ctbl-bar"><span class="ctrack"><span class="cfill is-a" style="width:{{ printf "%.1f" (math.Min (mul (div (float .pctraw) $ceil) 100) 100.0) }}%"></span></span><span class="ctbl-pct">{{ .pctraw }}%</span></div>
+      <div class="num ctbl-bd">+{{ .bd }}%</div>
+      {{- end }}
+      {{- end }}
+    </div>
+  </div>
+  {{- with .Get "note" }}<p class="kfig-cap">{{ . | markdownify }}</p>{{ end }}
+</figure>
+<style>.ctbl-pending { color: var(--fg-secondary); font-style: italic; opacity: 0.7; }</style>

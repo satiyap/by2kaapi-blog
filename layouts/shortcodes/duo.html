@@ -1,0 +1,32 @@
+{{- /*
+  duo — lay two components side by side as equal-width cards (drops to a
+  single column on narrow screens). Wraps any two inner shortcodes, e.g.
+  a spectable next to an rdcurve. Gives the borderless rdcurve the same
+  card shell as the bordered tables so the pair reads as one unit.
+
+  {{< duo >}}
+  {{< spectable ... >}}…{{< /spectable >}}
+  {{< rdcurve ... >}}…{{< /rdcurve >}}
+  {{< /duo >}}
+*/ -}}
+<div class="kduo">{{ .Inner }}</div>
+<style>
+.kduo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  margin: 8px 0;
+}
+.kduo > .ctbl,
+.kduo > .krd {
+  margin: 0;
+  max-width: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 15px 17px;
+  background: #FCF8F1;
+}
+.kduo > .ctbl .ctbl-grid,
+.kduo > .ctbl .stbl-grid { min-width: 0; }
+</style>

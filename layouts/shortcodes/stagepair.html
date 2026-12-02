@@ -1,0 +1,99 @@
+{{- /*
+  stagepair — one encoding stage, AV2-hobby and AV2-reference side by side,
+  with a tab per test image. Tabs are synced across every stagepair on the
+  page: pick an image once and all stages switch to it. Only the active
+  image's pictures load (the rest are lazy and hidden).
+
+  {{< stagepair stage="partition" ext="jpg" caption="…for the first image…" generic="…for the others…" >}}
+
+  Files: images/<prefix>-<stage>-hobby.<ext> and …-avm.<ext> in the page bundle.
+  images="label:prefix,…" overrides the default image list (prefix = label if omitted).
+  Same markup as the theme's figpair, so click-to-zoom keeps working.
+*/ -}}
+{{- $stage := .Get "stage" -}}
+{{- $ext := .Get "ext" | default "png" -}}
+{{- $list := split (.Get "images" | default "baruch,buildings_03:buildings,windmills,animals_00:animals,flowers_08:flowers") "," -}}
+{{- $cap := .Get "caption" -}}
+{{- $gen := .Get "generic" | default $cap -}}
+{{- $labelA := .Get "labelA" | default "AV2-hobby" -}}
+{{- $labelB := .Get "labelB" | default "AV2-reference" -}}
+{{- $page := .Page -}}
+<div class="kfigblock stp" data-stp>
+  <div class="stp-tabs" role="tablist" aria-label="Test image">
+    {{- range $i, $it := $list }}
+    {{- $label := index (split (trim $it " ") ":") 0 }}
+    <button type="button" role="tab" class="stp-tab" data-img="{{ $label }}" aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}" tabindex="{{ if eq $i 0 }}0{{ else }}-1{{ end }}">{{ $label }}</button>
+    {{- end }}
+  </div>
+  {{- range $i, $it := $list }}
+  {{- $parts := split (trim $it " ") ":" }}
+  {{- $label := index $parts 0 }}
+  {{- $prefix := index $parts (sub (len $parts) 1) }}
+  {{- $ua := printf "images/%s-%s-hobby.%s" $prefix $stage $ext }}
+  {{- $ub := printf "images/%s-%s-avm.%s" $prefix $stage $ext }}
+  {{- with $page.Resources.Get $ua }}{{ $ua = .RelPermalink }}{{ else }}{{ warnf "stagepair: missing %s in %s" $ua $page.File.Path }}{{ end }}
+  {{- with $page.Resources.Get $ub }}{{ $ub = .RelPermalink }}{{ else }}{{ warnf "stagepair: missing %s in %s" $ub $page.File.Path }}{{ end }}
+  <div class="stp-panel" role="tabpanel" data-img="{{ $label }}"{{ if ne $i 0 }} hidden{{ end }}>
+    <div class="kpair">
+      <figure class="kpair-item">
+        <figcaption class="kpair-label"><span class="kdot kdot-a"></span>{{ $labelA }}</figcaption>
+        <a class="kzoom" href="{{ $ua }}" target="_blank" rel="noopener"><img src="{{ $ua }}" alt="{{ $label }}, {{ $stage }}, {{ $labelA }}" loading="lazy"></a>
+      </figure>
+      <figure class="kpair-item">
+        <figcaption class="kpair-label"><span class="kdot kdot-b"></span>{{ $labelB }}</figcaption>
+        <a class="kzoom" href="{{ $ub }}" target="_blank" rel="noopener"><img src="{{ $ub }}" alt="{{ $label }}, {{ $stage }}, {{ $labelB }}" loading="lazy"></a>
+      </figure>
+    </div>
+    {{- with (cond (eq $i 0) $cap $gen) }}
+    <p class="kfig-cap">{{ . | markdownify }}</p>
+    {{- end }}
+  </div>
+  {{- end }}
+</div>
+{{- if not ($page.Store.Get "stagepair") }}{{ $page.Store.Set "stagepair" true }}
+<style>
+.stp-tabs { display: inline-flex; flex-wrap: wrap; margin-bottom: 12px; border: 1px solid var(--border-subtle); border-radius: 8px; overflow: hidden; background: #FCF8F1; }
+.stp-tab { appearance: none; border: 0; background: none; cursor: pointer; padding: 7px 12px; font-family: var(--font-caption); font-size: 12px; letter-spacing: 0.3px; color: var(--fg-secondary); border-right: 1px solid var(--border-subtle); }
+.stp-tab:last-child { border-right: 0; }
+.stp-tab:hover { color: var(--fg-primary); }
+.stp-tab[aria-selected="true"] { background: var(--surface-inverse); color: var(--fg-inverse); }
+.stp-tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.stp-panel[hidden] { display: none; }
+</style>
+<script>
+(function () {
+  if (window.__stagepair) return;
+  window.__stagepair = true;
+  function pick(name) {
+    document.querySelectorAll('[data-stp]').forEach(function (box) {
+      if (!box.querySelector('.stp-panel[data-img="' + name + '"]')) return;
+      box.querySelectorAll('.stp-tab').forEach(function (t) {
+        var on = t.dataset.img === name;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+      });
+      box.querySelectorAll('.stp-panel').forEach(function (p) { p.hidden = p.dataset.img !== name; });
+    });
+  }
+  function choose(tab) {
+    var before = tab.getBoundingClientRect().top;
+    pick(tab.dataset.img);
+    window.scrollBy(0, tab.getBoundingClientRect().top - before);   // keep the clicked tab where it was
+  }
+  document.addEventListener('click', function (e) {
+    var tab = e.target.closest && e.target.closest('.stp-tab');
+    if (tab) choose(tab);
+  });
+  document.addEventListener('keydown', function (e) {
+    var tab = e.target.closest && e.target.closest('.stp-tab');
+    if (!tab || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    var tabs = Array.prototype.slice.call(tab.parentNode.querySelectorAll('.stp-tab'));
+    var next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    e.preventDefault();
+    choose(next);
+    next.focus();
+  });
+})();
+</script>
+{{- end }}
+{{- partial "figures-js.html" .Page -}}
