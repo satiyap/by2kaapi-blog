@@ -1,0 +1,19 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ if .IsHome }}{{ site.Title }} — {{ site.Params.tagline | default "Morning coffee, brewed and filtered." }}{{ else }}{{ .Title }} — {{ site.Title }}{{ end }}</title>
+{{ with .Description | default (.Plain | truncate 200) | default site.Params.tagline }}<meta name="description" content="{{ . | plainify | truncate 200 }}">{{ end }}
+<link rel="icon" type="image/png" href="{{ "/logo.png" | relURL }}">
+
+<link rel="preload" href="{{ "/fonts/newsreader-400.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ "/fonts/inter-900.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ "/fonts/geist-mono-400.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+
+<link rel="stylesheet" href="{{ "/css/main.css" | relURL }}">
+
+{{ with site.Params.rssFeed | default "/index.xml" }}<link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="{{ . | relURL }}">{{ end }}
+
+{{- /* AI crawler bots (static/js/crawlers.js). Site-level override of the
+       kaapi head partial: everything above is the theme's head.html as of
+       kaapi v0.1.7; keep it in step when the theme changes. Deferred, so it
+       never blocks rendering; #nobots in the URL turns it off. */}}
+<script src="{{ "/js/crawlers.js" | relURL }}" defer></script>
